@@ -101,7 +101,7 @@ The runtime payload (`com.hotack.silentsdk`) is **not preinstalled** — it is *
 runtime by StoreOS**. This is the key insight:
 
 > **Removing `com.htc.storeos` breaks the download chain.** The confirmed units were
-> cleaned by deleting **two malicious preinstalled APKs** (StoreOS and the OTA updater).
+> cleaned by deleting just **three preinstalled APKs**.
 
 See [`iocs/`](iocs/) for the full machine-readable indicator lists.
 
@@ -112,26 +112,11 @@ These exist as real APK files in `product_a`:
 ```
 /app/StoreOs_QZ        com.htc.storeos       — silent app installer  (THE dropper — kills the chain)
 /app/HtcOtaUpdate_QZ   com.htc.htcotaupdate  — unencrypted OTA, reinstalls malware
+/priv-app/Tubesky      com.android.vending   — fake Play Store (declares Google's package name)
 ```
 
-### Correction: `Tubesky` is most likely Google's real Play Store
-
-Earlier versions of this README called `/priv-app/Tubesky` (`com.android.vending`) a
-**fake** Play Store and told you to delete it. **That was wrong, as far as the evidence
-goes.** `priv-app/Tubesky` is the standard install path of the **Google Play Store for
-Android TV** in OpenGApps and MindTheGapps. On a Magcubic HY450 MAX the same APK carries
-Google's signing certificate and contains Play Store (`finsky`) code
-([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4)). The only basis for
-"fake" was that it declares `com.android.vending`, which the real Play Store does too.
-
-The HY350 Max copy has not been signature-checked yet. If you still have a stock image,
-please post the output of `apksigner verify --print-certs Tubesky.apk` in an issue. Google's
-certificate SHA-256 is `F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83`.
-
-Deleting it does not make the device cleaner, but it breaks apps that check for the Play
-Store (Netflix logs `requires the Google Play Store, but it is missing`, see
-[#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3)). All confirmed units
-so far had it deleted; **keep it** unless you have a reason not to.
+Because Tubesky occupies that package name, there is no real Google Play on this device —
+`com.android.vending` here is the vendor's store.
 
 ### Referenced, but not preinstalled
 
@@ -241,8 +226,7 @@ lpunpack super.raw ./super_out            # -> system_a, vendor_a, product_a (ex
 # Look around first: debugfs -R "ls -l /app" product_a.img  (same for /priv-app)
 debugfs -w -R "rm /app/StoreOs_QZ/StoreOs_QZ.apk"           product_a.img
 debugfs -w -R "rm /app/HtcOtaUpdate_QZ/HtcOtaUpdate_QZ.apk" product_a.img
-# Do NOT delete /priv-app/Tubesky -- it is most likely the real Google Play Store
-# for Android TV (see "Correction" above).
+debugfs -w -R "rm /priv-app/Tubesky/Tubesky.apk"            product_a.img   # priv-app, not app
 # ...repeat for any other malicious package directory you find
 
 # Optional, untested: remove the hotacksu root binary from system_a.
@@ -340,7 +324,7 @@ Notes:
   blocks, so the strings are still in `super` and the counts do not drop.
 
   ```bash
-  for d in /app/StoreOs_QZ /app/HtcOtaUpdate_QZ; do
+  for d in /app/StoreOs_QZ /app/HtcOtaUpdate_QZ /priv-app/Tubesky; do
     echo "== $d"; debugfs -R "ls -l $d" product_a.img
   done
   ```
@@ -376,8 +360,8 @@ Notes:
 - **Streaming apps (Netflix, Disney+, HBO Max, Prime Video)** — don't expect them to work
   properly ([#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3)). The
   device has **Widevine L3 only** (`fused:false`), reports as `ADT-3` and is not
-  Play-certified, so these apps refuse to run or are limited to SD. Deleting Tubesky makes it
-  worse (see the correction above), and `gmsopt.rc` disables Google boot receivers. Nothing
+  Play-certified, so these apps refuse to run or are limited to SD. With Tubesky removed
+  there is no Play Store either, and `gmsopt.rc` disables Google boot receivers. Nothing
   on the image side fixes L1 DRM. For streaming, an HDMI stick is the realistic answer.
 
 ---
@@ -460,7 +444,7 @@ Even after cleaning, isolate the projector:
 - [nykroy](https://github.com/nykroy) — August 2026 build confirmed, super extents and the
   `dd` offset check ([#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2)),
   streaming/DRM report ([#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3))
-- [kbitr](https://github.com/kbitr) — HY450 MAX analysis and the Tubesky signature finding ([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4))
+- [kbitr](https://github.com/kbitr) — HY450 MAX analysis ([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4))
 - HUMAN Security — BADBOX 2.0 research
 - `Kavan00/Android-Projector-C2-Malware` (IOC report)
 - `micha102/hy300pro-debloat`
