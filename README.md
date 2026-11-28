@@ -9,10 +9,6 @@ Reverse-engineering notes and a **reproducible firmware-cleaning recipe** for th
 > modified OEM image is a copyright problem, and a pre-rooted image is a security
 > downgrade for anyone who flashes it blindly. Build your own from your own dump.
 
-> **Status: not actively maintained.** I've moved to a streaming stick and no longer
-> work on the projector. Issues and pull requests with findings are still welcome, but
-> replies may take a while.
-
 ---
 
 ## Disclaimer
