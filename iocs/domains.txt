@@ -33,6 +33,7 @@ ip4exordir.shop
 zeromedia.cloud
 zeasn.tv                     # smart-TV content/ad platform
 dxp.baidu.com
+stat.visionular.cn           # ~5 queries/min from a cleaned unit, sender unknown (issue #1)
 #
 # --- Functional, NOT malware — blocking has side effects ---
 server.mphotool.com          # AirPlay/DLNA licence activation; must be reachable once after each flash

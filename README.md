@@ -9,6 +9,10 @@ Reverse-engineering notes and a **reproducible firmware-cleaning recipe** for th
 > modified OEM image is a copyright problem, and a pre-rooted image is a security
 > downgrade for anyone who flashes it blindly. Build your own from your own dump.
 
+> **Status: not actively maintained.** I've moved to a streaming stick and no longer
+> work on the projector. Issues and pull requests with findings are still welcome, but
+> replies may take a while.
+
 ---
 
 ## Disclaimer
@@ -60,11 +64,13 @@ stuck on the same projector. It is a trail of breadcrumbs, not a polished tool.
 |---|---|---|---|---|
 | Author | 32 GB | January 2026 build | `Projector_20260113.175241` | works |
 | [#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1) | 16 GB | `Projector_20251224.164521` | `Projector_20260113.184230` (sha256 `e6ca3607cbddc5e6b2cbeaa6702692b723d2dd7a4632895cfef1dc5820fd4441`) | works |
+| [#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2) | 16 GB | `Projector_20260824.180914` (August 2026) | `Projector_20260113.184230` (same sha256), `sunxi_version` bumped | works, also with root ADB |
 
 The 16 GB unit takes the same image: in `sys_partition.fex`, `UDISK` has no fixed size
 and takes the rest of the eMMC (the fixed partitions add up to ~2.66 GiB). Note the
 vendor's January image has shown up under two build names from the same day — record the
-sha256 of the image you clean.
+sha256 of the image you clean. A device already on a newer build (August 2026) accepts the
+January image once the version lock is bumped (step 4); no bootloader change was seen.
 
 > ⚠️ **Model matters.** `h726_p1` = HY350 Max. `h726_p2` = HY300 Max / HY300 Pro.
 > Flashing the wrong board's image is how you brick. The IR remote works fine after
@@ -98,8 +104,8 @@ The device is part of the **BADBOX 2.0** botnet. It identifies as an `ADT-3` dev
 The runtime payload (`com.hotack.silentsdk`) is **not preinstalled** — it is **pulled at
 runtime by StoreOS**. This is the key insight:
 
-> **Removing `com.htc.storeos` breaks the download chain.** Both confirmed units were
-> cleaned by deleting just **three preinstalled APKs**.
+> **Removing `com.htc.storeos` breaks the download chain.** The confirmed units were
+> cleaned by deleting **two malicious preinstalled APKs** (StoreOS and the OTA updater).
 
 See [`iocs/`](iocs/) for the full machine-readable indicator lists.
 
@@ -110,11 +116,26 @@ These exist as real APK files in `product_a`:
 ```
 /app/StoreOs_QZ        com.htc.storeos       — silent app installer  (THE dropper — kills the chain)
 /app/HtcOtaUpdate_QZ   com.htc.htcotaupdate  — unencrypted OTA, reinstalls malware
-/priv-app/Tubesky      com.android.vending   — fake Play Store (declares Google's package name)
 ```
 
-Because Tubesky occupies that package name, there is no real Google Play on this device —
-`com.android.vending` here is the vendor's store.
+### Correction: `Tubesky` is most likely Google's real Play Store
+
+Earlier versions of this README called `/priv-app/Tubesky` (`com.android.vending`) a
+**fake** Play Store and told you to delete it. **That was wrong, as far as the evidence
+goes.** `priv-app/Tubesky` is the standard install path of the **Google Play Store for
+Android TV** in OpenGApps and MindTheGapps. On a Magcubic HY450 MAX the same APK carries
+Google's signing certificate and contains Play Store (`finsky`) code
+([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4)). The only basis for
+"fake" was that it declares `com.android.vending`, which the real Play Store does too.
+
+The HY350 Max copy has not been signature-checked yet. If you still have a stock image,
+please post the output of `apksigner verify --print-certs Tubesky.apk` in an issue. Google's
+certificate SHA-256 is `F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83`.
+
+Deleting it does not make the device cleaner, but it breaks apps that check for the Play
+Store (Netflix logs `requires the Google Play Store, but it is missing`, see
+[#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3)). All confirmed units
+so far had it deleted; **keep it** unless you have a reason not to.
 
 ### Referenced, but not preinstalled
 
@@ -142,8 +163,29 @@ If your build does contain APKs for any of these, delete them too.
 
 `/system/xbin/hotacksu` (in `system_a`) is an `su` binary named after the same vendor as
 `com.hotack.*`. With SELinux permissive, `hotacksu 0 id` run as the **shell** user
-(uid 2000) returns root; from an app uid the exec is denied by file permissions. See the
+(uid 2000) returns root; from an app uid the exec is denied by file permissions. It is
+`-rwsr-sr-x root:shell` inside `/system/xbin` (`drwxr-x--- root:shell`). See the
 optional removal step in the recipe.
+
+### Init services the APK removal leaves in place
+
+From [#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1), in
+`/system/etc/init` on a cleaned unit. The same four names appear on H713 projectors from a
+different OEM chain, so they look like part of the shared Allwinner projector base:
+
+- **`qw.rc`** — `service qw /system/bin/qw --daemon`, user root, class core. Strings
+  identify it as the koush Superuser `su` daemon (`com.koushikdutta.superuser`); its socket
+  `/dev/com.koushikdutta.superuser/server` is mode **777**. sha256
+  `e9a7374865f1828cd4ea59563b40e5e63546ff022472340301652eb0740b4ed9` (389628 bytes). A
+  standard `qw -c id` did not yield a shell, but treat it as a possible second root path.
+  Removing it is untested.
+- **`gmsopt.rc`, `appsdisable.rc`** — root oneshots on `sys.boot_completed=1` that run
+  `pm disable` on every `com.google.android` `BOOT_COMPLETED` receiver once, then set
+  `settings global start_disable 1`.
+- **`systemmix.rc`** — `/system/bin/systemmixservice` as root, Binder name
+  `softwinner.systemmix`.
+
+TCP port **1234** on the projector is `/vendor/bin/hw/tvserver`.
 
 Occurrence counts in `super.fex` (via `grep -a -c`, your build may differ slightly):
 `storeos` 12–14×, `htcotaupdate` 8–11×, `aodintech` 5×, `expandsdk` 3×,
@@ -203,7 +245,8 @@ lpunpack super.raw ./super_out            # -> system_a, vendor_a, product_a (ex
 # Look around first: debugfs -R "ls -l /app" product_a.img  (same for /priv-app)
 debugfs -w -R "rm /app/StoreOs_QZ/StoreOs_QZ.apk"           product_a.img
 debugfs -w -R "rm /app/HtcOtaUpdate_QZ/HtcOtaUpdate_QZ.apk" product_a.img
-debugfs -w -R "rm /priv-app/Tubesky/Tubesky.apk"            product_a.img   # priv-app, not app
+# Do NOT delete /priv-app/Tubesky -- it is most likely the real Google Play Store
+# for Android TV (see "Correction" above).
 # ...repeat for any other malicious package directory you find
 
 # Optional, untested: remove the hotacksu root binary from system_a.
@@ -217,8 +260,24 @@ img2simg super.new.raw super.new.fex         # raw -> sparse, if needed
 
 > The author's first pass mounted `product_a`, deleted **StoreOs_QZ,
 > HtcOtaUpdate_QZ and Tubesky**, then wrote the partition back into `super.raw`
-> with `dd` (at sector offset `2682880`) and re-sparsed with `img2simg`. The
-> `debugfs` route above does the same thing without needing root/mount.
+> with `dd` (at sector offset `2682880` = `0x51e00000` = 1310 MiB) and re-sparsed with
+> `img2simg`. The `debugfs` route above does the same thing without needing root/mount.
+
+**If you `dd` partitions back, the offset must be exact.** Read the extents from the LP
+metadata (`lpdump super.raw`), don't guess. On the `20260113.184230` image
+([#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2)):
+
+| Partition | Offset in `super.raw` | Size |
+|---|---|---|
+| `system_a` | `0x100000` (1 MiB) | 1262985216 B |
+| `vendor_a` | `0x4b600000` | |
+| `product_a` | `0x51e00000` (1310 MiB) | 574435328 B |
+| `vendor_dlkm_a` | `0x74200000` | |
+| `system_dlkm_a` | `0x74700000` | |
+
+A `product_a` written at 1312 MiB instead of 1310 still flashed, but hung at 100% and then
+stuck at the boot logo. Check your result with `cmp -l stock/super.raw new/super.raw`:
+every differing byte must fall inside the extents of the partitions you modified.
 
 ### 2. Disable AVB verification so the modified super boots
 
@@ -285,16 +344,19 @@ Notes:
   blocks, so the strings are still in `super` and the counts do not drop.
 
   ```bash
-  for d in /app/StoreOs_QZ /app/HtcOtaUpdate_QZ /priv-app/Tubesky; do
+  for d in /app/StoreOs_QZ /app/HtcOtaUpdate_QZ; do
     echo "== $d"; debugfs -R "ls -l $d" product_a.img
   done
   ```
 
 - **Pi-hole / DNS:** after cleaning, the projector should make **no requests** to the C2
   domains in [`iocs/domains.txt`](iocs/domains.txt). The author saw 0 C2 requests
-  post-flash. The second unit saw a **single `store-api.aodintech.com` query** in the
-  first 20 minutes, and none for `ota-api`, `cdn-store`, `pb-api`, `triplesai` or
-  `leiniao`. Which process made it is not known yet — keep the DNS block in place.
+  post-flash. The second unit saw a **single `store-api.aodintech.com` query** on the
+  first boot after the flash, with MagcubicOS as launcher (the main suspect, not
+  confirmed). In a later 34-minute session with Projectivy as default home it saw no
+  queries for `aodintech`, `triplesai` or `leiniao`. Still queried by the firmware (all
+  blocked there): `stat.visionular.cn` (~5/min, sender unknown), `dxp.baidu.com` and
+  `hmma.baidu.com`. Keep the DNS block in place.
 - Remote (BT/IR) still works.
 - Apps can be sideloaded normally.
 
@@ -315,6 +377,12 @@ Notes:
   lists the activity names.
 - **Home Assistant:** the build has no Android TV Remote Service, so only the ADB-based
   `androidtv` integration works.
+- **Streaming apps (Netflix, Disney+, HBO Max, Prime Video)** — don't expect them to work
+  properly ([#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3)). The
+  device has **Widevine L3 only** (`fused:false`), reports as `ADT-3` and is not
+  Play-certified, so these apps refuse to run or are limited to SD. Deleting Tubesky makes it
+  worse (see the correction above), and `gmsopt.rc` disables Google boot receivers. Nothing
+  on the image side fixes L1 DRM. For streaming, an HDMI stick is the realistic answer.
 
 ---
 
@@ -381,10 +449,22 @@ Even after cleaning, isolate the projector:
 
 ---
 
+## Other devices
+
+- **Magcubic HY450 MAX** — renamed packages (`com.hy.*`), `hanychx.com` backend and a
+  no-flash mitigation: [`devices/hy450max/`](devices/hy450max/ANALYSIS.md)
+  ([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4))
+
+---
+
 ## Credits / sources
 
 - [ssw112](https://github.com/ssw112) — second confirmed unit (16 GB), Allwinner checksum
-  details, `hotacksu`, casting and debugfs findings ([#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1))
+  details, `hotacksu`, casting, debugfs and init-service findings ([#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1))
+- [nykroy](https://github.com/nykroy) — August 2026 build confirmed, super extents and the
+  `dd` offset check ([#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2)),
+  streaming/DRM report ([#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3))
+- [kbitr](https://github.com/kbitr) — HY450 MAX analysis and the Tubesky signature finding ([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4))
 - HUMAN Security — BADBOX 2.0 research
 - `Kavan00/Android-Projector-C2-Malware` (IOC report)
 - `micha102/hy300pro-debloat`

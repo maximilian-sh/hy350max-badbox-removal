@@ -25,6 +25,7 @@ vaicore.site
 # zeromedia.cloud
 # zeasn.tv
 # dxp.baidu.com
+# visionular.cn
 #
 # mphotool.com — casting licence server. Blocking it is fine ONLY after casting has
 # re-activated once following a flash; otherwise AirPlay/DLNA stay disabled.

@@ -3,7 +3,6 @@
 # --- Preinstalled as real APKs in product_a (delete these) ---
 com.htc.storeos                    # /app/StoreOs_QZ — silent app installer, THE dropper; removing it breaks the runtime download chain
 com.htc.htcotaupdate               # /app/HtcOtaUpdate_QZ — unencrypted OTA, reinstalls malware after factory reset
-com.android.vending                # /priv-app/Tubesky — fake Play Store. HY350 Max only: elsewhere this is the real Google Play
 #
 # --- Referenced only as strings (/vendor/etc/awbms_config, MagcubicOS.apk) ---
 # No APK on the 20260113.184230 image (issue #1). Delete them if your build has them.
@@ -15,8 +14,12 @@ com.htc.htclauncherhighenglishd08  # malicious launcher
 #
 # --- NOT malicious on its own — do not remove ---
 # com.htc.magcubicos  (MagcubicOS.apk) — vendor launcher with the projector settings (keystone, projection mode)
+# com.android.vending (/priv-app/Tubesky) — most likely Google's Play Store for Android TV (standard GApps path,
+#                     Google-signed on the HY450 MAX, PR #4). Earlier versions of this list wrongly called it fake.
 #
 # --- Other implants ---
 # /system/xbin/hotacksu (system_a) — su binary; gives the shell user (uid 2000) root, SELinux is permissive
+# /system/bin/qw via /system/etc/init/qw.rc — koush Superuser su daemon as root, socket mode 777 (issue #1)
+# gmsopt.rc / appsdisable.rc — disable all com.google.android BOOT_COMPLETED receivers at first boot (issue #1)
 #
 # Note: device advertises itself as an "ADT-3" device — a known BADBOX 2.0 tell.
