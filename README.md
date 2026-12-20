@@ -496,6 +496,21 @@ Even after cleaning, isolate the projector:
 
 ## Other devices
 
+Static reports are generated from the vendor image by [`tools/analyze.sh`](tools/analyze.sh).
+They show what is in an image. They do not show that the recipe works on that model.
+
+| Model | Build product | Image analysed | Cleaned image flashed |
+|---|---|---|---|
+| HY350 Max | `h726-p1` | [report](devices/hy350max/REPORT.md) | yes, see [Confirmed units](#confirmed-units) |
+| HY300 Max | `h726-p2` | [report](devices/hy300max/REPORT.md) | no report |
+
+In the two vendor images checked (HY350 Max `e6ca3607…`, HY300 Max `6801f9fe…`),
+`StoreOs_QZ.apk`, `HtcOtaUpdate_QZ.apk` and `Tubesky.apk` are byte-identical files (same
+sha256), and `hotacksu`, `qw` and the four init files are identical as well. The `super`
+layout differs: `product_a` starts at 1310 MiB in the HY350 Max image and at 1303 MiB in
+the HY300 Max image, so offsets must never be copied from one model to another. Both
+device trees contain the string `H726-P1`; tell the images apart by `ro.build.product`.
+
 - **Magcubic HY450 MAX** — renamed packages (`com.hy.*`), `hanychx.com` backend and a
   no-flash mitigation: [`devices/hy450max/`](devices/hy450max/ANALYSIS.md)
   ([#4](https://github.com/maximilian-sh/hy350max-badbox-removal/pull/4))

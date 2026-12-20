@@ -1,15 +1,18 @@
 # Tools
 
 Small Python 3 scripts (standard library only) used to check the claims in this repo
-against the vendor image. All three were run on the image with sha256
-`e6ca3607cbddc5e6b2cbeaa6702692b723d2dd7a4632895cfef1dc5820fd4441`
-(`Projector_20260113.184230`) and on no other image.
+against the vendor image. They were run on two vendor images and on no others: HY350 Max, sha256
+`e6ca3607cbddc5e6b2cbeaa6702692b723d2dd7a4632895cfef1dc5820fd4441`, and HY300 Max, sha256
+`6801f9fe0c3602bcaa823d8e7b2e53baf0d1616a8ea0a5970c06163d252b3151`. The `awimg.py`
+byte-identical repack was checked on both; the rebuild with replaced files only on the
+first.
 
 | Script | What it does | Tested |
 |---|---|---|
 | `awimg.py` | list / extract / verify / replace / repack an Allwinner `IMAGEWTY` image | stock → stock repack is byte-identical; all 13 `V*.fex` checksums reproduced; rebuilt image passes `verify`. **Not flashed to a device.** |
 | `lpdump.py` | print the partitions and extents of a raw `super` image, extract one partition | offsets match the table in the main README |
 | `iocscan.py` | search a dumped file tree for strings, also inside APKs and jars | used for the "where are the hostnames" notes in the main README |
+| `analyze.sh` | runs the three scripts plus `debugfs`, `aapt` and `apksigner` and writes a Markdown report for one image | run on the HY350 Max and HY300 Max vendor images; output is in [`devices/`](../devices/) |
 
 ## Reproducing the checks
 
