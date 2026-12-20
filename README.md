@@ -52,21 +52,23 @@ stuck on the same projector. It is a trail of breadcrumbs, not a polished tool.
 | SoC | Allwinner **H726** (Quad Cortex-A53) |
 | OS | Android 14 |
 | RAM / Storage | 2 GB / 32 GB (author), 16 GB also confirmed — same image |
-| Correct firmware base | **h726_p1** (board `h726-p1`, "BT control"), build `Projector_20260113.175241` |
+| Correct firmware base | **h726_p1** (board `h726-p1`, "BT control"), vendor image sha256 `e6ca3607…fd4441` |
 
 ### Confirmed units
 
 | Unit | Storage | Build on the device | Vendor image cleaned | Result |
 |---|---|---|---|---|
-| Author | 32 GB | January 2026 build | `Projector_20260113.175241` | works |
+| Author | 32 GB | January 2026 build | `Projector_20260113.184230` (same sha256 as below) | works |
 | [#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1) | 16 GB | `Projector_20251224.164521` | `Projector_20260113.184230` (sha256 `e6ca3607cbddc5e6b2cbeaa6702692b723d2dd7a4632895cfef1dc5820fd4441`) | works |
 | [#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2) | 16 GB | `Projector_20260824.180914` (August 2026) | `Projector_20260113.184230` (same sha256), `sunxi_version` bumped | works, also with root ADB |
 | [#5](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/5) | not stated | `Projector_20261125.102114` (November 2026) | none — flashed a third-party pre-cleaned image based on `Projector_20260113.184230`, no version bump | reported working; recipe itself not used |
 
 The 16 GB unit takes the same image: in `sys_partition.fex`, `UDISK` has no fixed size
-and takes the rest of the eMMC (the fixed partitions add up to ~2.66 GiB). Note the
-vendor's January image has shown up under two build names from the same day — record the
-sha256 of the image you clean. A device already on a newer build (August 2026) accepts the
+and takes the rest of the eMMC (the fixed partitions add up to ~2.66 GiB). Note that this one
+image carries two build names: `Projector_20260113.184230` is the system build
+(`ro.build.display.id`), `Projector_20260113.175241` is the build in the boot, vendor_boot
+and product fingerprints stored in `vbmeta`. They are not two images — identify an image
+by its sha256. A device already on a newer build (August 2026) accepts the
 January image once the version lock is bumped (step 4); no bootloader change was seen.
 
 > ⚠️ **Model matters.** `h726_p1` = HY350 Max. `h726_p2` = HY300 Max / HY300 Pro.
@@ -239,12 +241,17 @@ You need: your **stock h726_p1 image**, a Linux box or Docker, `lptools`
 image (un)packer (the author used a small `awimg.py` with `list/extract/replace/repack`).
 
 > **[`tools/awimg.py`](tools/awimg.py)** is a rewrite of that tool (the author's original
-> was not published). It was tested on the vendor image with sha256 `e6ca3607…fd4441`
-> only: a repack without replacements is byte-identical, all 13 `V*.fex` checksums are
-> reproduced, and a rebuilt image with `super.fex`, `vbmeta.fex` and `sunxi_version.fex`
-> replaced passes its own checks. **An image written by it has not been flashed to a
-> device yet.** The units in [Confirmed units](#confirmed-units) used other packers. See
-> [`tools/`](tools/README.md).
+> was not published). Checked on the vendor image with sha256 `e6ca3607…fd4441`:
+>
+> - a repack without replacements is byte-identical, all 13 `V*.fex` checksums are
+>   reproduced;
+> - fed with the author's original inputs from June 2026 (cleaned `super.fex`, patched
+>   `vbmeta.fex`, bumped `sunxi_version.fex`), it reproduces **byte for byte** the image
+>   the author built with the original tool and flashed (sha256 `8e326445…29da17`).
+>
+> No image written by the rewrite itself has been flashed, and a replacement that is
+> *larger* than the original file (which moves the files after it) has not been flashed
+> by anyone. See [`tools/`](tools/README.md).
 >
 > If you write your own, two details cost time
 > (from [#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1)):

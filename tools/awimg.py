@@ -16,7 +16,16 @@ e6ca3607cbddc5e6b2cbeaa6702692b723d2dd7a4632895cfef1dc5820fd4441
   * an image rebuilt with super.fex, vbmeta.fex and sunxi_version.fex replaced
     passes `verify` and extracts back to the replaced files
 
-An image written by this tool has NOT been flashed to a device.
+A replacement that is not larger than the original keeps the original slot, so no other
+file moves and the image size stays the same. A larger replacement moves the files
+after it.
+
+  * given the author's original inputs (cleaned super.fex, patched vbmeta.fex, bumped
+    sunxi_version.fex) it reproduces, byte for byte, the image the author built with
+    the original tool in June 2026 and flashed (sha256 8e326445...29da17)
+
+No image has been flashed that was written by this tool itself. The case where a
+replacement is larger than the original has not been flashed by anyone.
 
 Layout, as read from that image (fields this tool does not need are copied verbatim):
 
@@ -159,15 +168,21 @@ def cmd_repack(image, out_image, replacements):
         with open(out_image, "wb") as out:
             out.write(head)
             position = ordered[0]["offset"]
+            shifted = False
             for e in ordered:
-                position = (position + 1023) & ~1023
+                # Files keep their original offset unless an earlier replacement grew.
+                position = (position + 1023) & ~1023 if shifted else e["offset"]
                 out.seek(position)
                 if e["name"] in replacements:
                     real = 0
                     for buf in read_file(replacements[e["name"]]):
                         out.write(buf)
                         real += len(buf)
-                    stored = (real + 15) & ~15
+                    if real <= e["stored"]:
+                        stored = e["stored"]          # fits: keep the original slot
+                    else:
+                        stored = (real + 15) & ~15    # grew: later files move
+                        shifted = True
                     out.write(b"\0" * (stored - real))
                 else:
                     real, stored = e["real"], e["stored"]

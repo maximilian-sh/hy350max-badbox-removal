@@ -7,9 +7,13 @@ against the vendor image. They were run on two vendor images and on no others: H
 byte-identical repack was checked on both; the rebuild with replaced files only on the
 first.
 
+A replacement that is not larger than the file it replaces keeps the original slot: no
+other file moves and the image size does not change. That is what the author's original
+tool did, and it is the only case covered by the byte-for-byte comparison above.
+
 | Script | What it does | Tested |
 |---|---|---|
-| `awimg.py` | list / extract / verify / replace / repack an Allwinner `IMAGEWTY` image | stock → stock repack is byte-identical; all 13 `V*.fex` checksums reproduced; rebuilt image passes `verify`. **Not flashed to a device.** |
+| `awimg.py` | list / extract / verify / replace / repack an Allwinner `IMAGEWTY` image | stock → stock repack is byte-identical; all 13 `V*.fex` checksums reproduced; with the author's original inputs it reproduces byte for byte the image the author flashed in June 2026 (sha256 `8e326445…29da17`). No image written by this script itself has been flashed. |
 | `lpdump.py` | print the partitions and extents of a raw `super` image, extract one partition | offsets match the table in the main README |
 | `iocscan.py` | search a dumped file tree for strings, also inside APKs and jars | used for the "where are the hostnames" notes in the main README |
 | `analyze.sh` | runs the three scripts plus `debugfs`, `aapt` and `apksigner` and writes a Markdown report for one image | run on the HY350 Max and HY300 Max vendor images; output is in [`devices/`](../devices/) |
