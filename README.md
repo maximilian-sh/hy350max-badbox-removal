@@ -9,6 +9,39 @@ Reverse-engineering notes and a **reproducible firmware-cleaning recipe** for th
 > is a security downgrade for anyone who flashes it blindly. Build your own from your
 > own dump.
 
+**In short**
+
+- The malware is in the factory firmware, so a factory reset does not remove it.
+- Removing two preinstalled apps from the firmware image (`com.htc.storeos`, the "App
+  Store", and `com.htc.htcotaupdate`, "Online upgrade") and flashing it over USB cleaned
+  the [confirmed units](#confirmed-units).
+- No flashing? Block the domains in [`iocs/`](iocs/) at your router or Pi-hole — see
+  [Network containment](#network-containment-recommended-regardless).
+- Other models: the **HY300 Max** vendor image contains the same two apps, byte for byte
+  ([report](devices/hy300max/REPORT.md); the recipe is not confirmed there). Notes on the
+  **HY450 MAX** are in [`devices/hy450max/`](devices/hy450max/ANALYSIS.md).
+
+### Is my projector affected?
+
+Any one of these is a match with what is in the HY350 Max and HY300 Max vendor images:
+
+- Preinstalled apps named **"App Store"** (`com.htc.storeos`) or **"Online upgrade"**
+  (`com.htc.htcotaupdate`), launcher **MagcubicOS**.
+- The firmware sets its model name to **`ADT-3`** (`ro.product.model`).
+- Your DNS log shows the projector asking for `store-api.aodintech.com`,
+  `ota-api.aodintech.com`, `ota.triplesai.com` or `otaapi.triplesai.com`. These hostnames
+  are stored in those two apps.
+
+### Contents
+
+- [Affected device](#affected-device) · [Confirmed units](#confirmed-units) ·
+  [Where to get the stock firmware](#where-to-get-the-stock-firmware)
+- [What the malware is](#what-the-malware-is)
+- [The cleaning recipe](#the-cleaning-recipe) · [Verifying the clean](#verifying-the-clean) ·
+  [After flashing](#after-flashing)
+- [Network containment](#network-containment-recommended-regardless)
+- [Other devices](#other-devices) · [Tools](tools/README.md) · [IOC lists](iocs/)
+
 ---
 
 ## Disclaimer
