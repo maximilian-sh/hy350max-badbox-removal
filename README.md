@@ -238,9 +238,15 @@ You need: your **stock h726_p1 image**, a Linux box or Docker, `lptools`
 (`lpunpack`/`lpmake`), `debugfs` (e2fsprogs), `simg2img`/`img2simg`, and an Allwinner
 image (un)packer (the author used a small `awimg.py` with `list/extract/replace/repack`).
 
-> **`awimg.py` is not published in this repo** — the commands below show its usage. Any
-> Allwinner image (un)packer that recomputes the `V*.fex` checksums will do. If you write
-> your own, two details cost time
+> **[`tools/awimg.py`](tools/awimg.py)** is a rewrite of that tool (the author's original
+> was not published). It was tested on the vendor image with sha256 `e6ca3607…fd4441`
+> only: a repack without replacements is byte-identical, all 13 `V*.fex` checksums are
+> reproduced, and a rebuilt image with `super.fex`, `vbmeta.fex` and `sunxi_version.fex`
+> replaced passes its own checks. **An image written by it has not been flashed to a
+> device yet.** The units in [Confirmed units](#confirmed-units) used other packers. See
+> [`tools/`](tools/README.md).
+>
+> If you write your own, two details cost time
 > (from [#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1)):
 >
 > - Entry offsets are **aligned up to 1024 bytes**.
@@ -248,7 +254,7 @@ image (un)packer (the author used a small `awimg.py` with `list/extract/replace/
 >   little-endian words** (zero-padded at the end) **mod 2³²**. This reproduces all 13
 >   stock `V*.fex` files.
 >
-> Test your tool with a stock → stock repack and no replacements: the output must be
+> Test any tool with a stock → stock repack and no replacements: the output must be
 > **byte-identical** to the input.
 
 ### 1. Remove the malware (debloat)
