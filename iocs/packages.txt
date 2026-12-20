@@ -3,7 +3,10 @@
 # --- Preinstalled as real APKs in product_a (delete these) ---
 com.htc.storeos                    # /app/StoreOs_QZ — silent app installer, THE dropper; removing it breaks the runtime download chain
 com.htc.htcotaupdate               # /app/HtcOtaUpdate_QZ — unencrypted OTA, reinstalls malware after factory reset
-com.android.vending                # /priv-app/Tubesky — fake Play Store. HY350 Max only: elsewhere this is the real Google Play
+#
+# --- NOT malicious: genuine Google Play Store (removal optional) ---
+# com.android.vending  /priv-app/Tubesky — Play Store 34.1.09-23, valid Google signature
+#   (cert SHA-256 f0fd6c5b...60db83) in image sha256 e6ca3607...fd4441. See README.
 #
 # --- Referenced only as strings (/vendor/etc/awbms_config, MagcubicOS.apk) ---
 # No APK on the 20260113.184230 image (issue #1). Delete them if your build has them.

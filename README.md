@@ -5,15 +5,15 @@ Reverse-engineering notes and a **reproducible firmware-cleaning recipe** for th
 **BADBOX 2.0** malware baked into the factory firmware.
 
 > **No firmware image is distributed here, on purpose.** This repo documents the
-> *method* in enough detail that you can clean your own stock image. Redistributing a
-> modified OEM image is a copyright problem, and a pre-rooted image is a security
-> downgrade for anyone who flashes it blindly. Build your own from your own dump.
+> *method* in enough detail that you can clean your own stock image. A pre-rooted image
+> is a security downgrade for anyone who flashes it blindly. Build your own from your
+> own dump.
 
 ---
 
 ## Disclaimer
 
-This reverse-engineering work was done **entirely with [Claude](https://claude.com/claude-code)**
+This reverse-engineering work was done **entirely with Claude**
 driving the analysis, the firmware unpacking/repacking, and the debugging. I'm
 publishing the notes as-is.
 
@@ -61,6 +61,7 @@ stuck on the same projector. It is a trail of breadcrumbs, not a polished tool.
 | Author | 32 GB | January 2026 build | `Projector_20260113.175241` | works |
 | [#1](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/1) | 16 GB | `Projector_20251224.164521` | `Projector_20260113.184230` (sha256 `e6ca3607cbddc5e6b2cbeaa6702692b723d2dd7a4632895cfef1dc5820fd4441`) | works |
 | [#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2) | 16 GB | `Projector_20260824.180914` (August 2026) | `Projector_20260113.184230` (same sha256), `sunxi_version` bumped | works, also with root ADB |
+| [#5](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/5) | not stated | `Projector_20261125.102114` (November 2026) | none — flashed a third-party pre-cleaned image based on `Projector_20260113.184230`, no version bump | reported working; recipe itself not used |
 
 The 16 GB unit takes the same image: in `sys_partition.fex`, `UDISK` has no fixed size
 and takes the rest of the eMMC (the fixed partitions add up to ~2.66 GiB). Note the
@@ -101,7 +102,8 @@ The runtime payload (`com.hotack.silentsdk`) is **not preinstalled** — it is *
 runtime by StoreOS**. This is the key insight:
 
 > **Removing `com.htc.storeos` breaks the download chain.** The confirmed units were
-> cleaned by deleting just **three preinstalled APKs**.
+> cleaned by deleting **three preinstalled APKs**: the two below plus Tubesky, which turned
+> out to be the genuine Play Store (see below), so removing it is optional.
 
 See [`iocs/`](iocs/) for the full machine-readable indicator lists.
 
@@ -112,11 +114,37 @@ These exist as real APK files in `product_a`:
 ```
 /app/StoreOs_QZ        com.htc.storeos       — silent app installer  (THE dropper — kills the chain)
 /app/HtcOtaUpdate_QZ   com.htc.htcotaupdate  — unencrypted OTA, reinstalls malware
-/priv-app/Tubesky      com.android.vending   — fake Play Store (declares Google's package name)
 ```
 
-Because Tubesky occupies that package name, there is no real Google Play on this device —
-`com.android.vending` here is the vendor's store.
+### Tubesky is the genuine Google Play Store (removal optional)
+
+`/priv-app/Tubesky/Tubesky.apk` (`com.android.vending`) was listed here as a "fake Play
+Store". That was wrong for the image checked. In the vendor image with sha256
+`e6ca3607…fd4441` (`Projector_20260113.184230`):
+
+- The APK is Google Play Store `34.1.09-23`, sha256
+  `4b6d959d97f0222cedce87684dd64eeefbbc0ebec141208600aaaa0d70650008`.
+- Its v1, v2 and v3 signatures verify, with signer certificate SHA-256
+  `f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83`. Google publishes that
+  fingerprint for `com.android.vending` in
+  <https://accounts.google.com/.well-known/assetlinks.json>.
+- The directory holds only the APK, no precompiled code next to it.
+
+Check your own image:
+
+```bash
+debugfs -R "dump /priv-app/Tubesky/Tubesky.apk Tubesky.apk" product_a.img
+apksigner verify --print-certs -v Tubesky.apk
+```
+
+What this does **not** cover: other builds (not checked), and the system around it. A
+genuine Play Store on this firmware still runs on a modified Android (see
+[Platform key](#platform-key-is-the-public-aosp-test-key)).
+
+The three units in [Confirmed units](#confirmed-units) were all cleaned **with** Tubesky
+removed, and that works. Keeping it is reported to work in
+[#5](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/5). Remove it only if
+you do not want Google Play on the device.
 
 ### Referenced, but not preinstalled
 
@@ -139,6 +167,21 @@ If your build does contain APKs for any of these, delete them too.
 > (`CorrectionActivity`), projection mode (`ProjectActivity`), `InitAngleActivity` and the
 > rest under `.activity.settings.*`. Keep it installed; if you want another launcher, set
 > it as default with `cmd package set-home-activity`.
+
+### Platform key is the public AOSP test key
+
+In the same image, `framework-res.apk` and 65 system apps (StoreOS, HtcOtaUpdate,
+MagcubicOS, the Allwinner apps, …) are signed with certificate SHA-256
+`c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`. That is the fingerprint
+of `platform.x509.pem` in the AOSP source tree
+(`build/target/product/security/`, checked against `android14-release`), whose private
+key is public. `ro.build.tags` says `release-keys` regardless. Anything signed with that
+key is treated as a platform-signed app on this firmware; the recipe does not change that.
+
+```bash
+debugfs -R "dump /system/framework/framework-res.apk fr.apk" system_a.img
+apksigner verify --print-certs fr.apk
+```
 
 ### Root backdoor: `hotacksu`
 
@@ -226,8 +269,11 @@ lpunpack super.raw ./super_out            # -> system_a, vendor_a, product_a (ex
 # Look around first: debugfs -R "ls -l /app" product_a.img  (same for /priv-app)
 debugfs -w -R "rm /app/StoreOs_QZ/StoreOs_QZ.apk"           product_a.img
 debugfs -w -R "rm /app/HtcOtaUpdate_QZ/HtcOtaUpdate_QZ.apk" product_a.img
-debugfs -w -R "rm /priv-app/Tubesky/Tubesky.apk"            product_a.img   # priv-app, not app
 # ...repeat for any other malicious package directory you find
+
+# Optional: also remove Google Play (it is the genuine Play Store, see above).
+# The three confirmed units were cleaned with this line.
+debugfs -w -R "rm /priv-app/Tubesky/Tubesky.apk"            product_a.img   # priv-app, not app
 
 # Optional, untested: remove the hotacksu root binary from system_a.
 # Nobody has confirmed yet that nothing on the device depends on it.
@@ -285,17 +331,25 @@ the build currently installed on the device** -- the *installed* build, not the 
 the image you downloaded. If your projector already runs a newer build than the vendor
 page offers, you must clear *that* date.
 
-`sunxi_version.fex` is a plain 40-byte ASCII file: two identical lines of exactly 20
-bytes each. No `dd` offsets needed -- just rewrite it, keeping the length at 40:
+`sunxi_version.fex` is a plain 40-byte ASCII file: two timestamp lines of exactly 20
+bytes each (in the `184230` image they are two seconds apart: `18:48:12` and `18:48:14`). No `dd` offsets needed -- just rewrite it, keeping the length at 40:
 
 ```bash
 # original content, for reference:
-#   2026-01-13 18:48:12\n2026-01-13 18:48:12\n
+#   2026-01-13 18:48:12\n2026-01-13 18:48:14\n
 printf '2027-12-31 23:59:59\n2027-12-31 23:59:59\n' > sunxi_version_new.fex
 wc -c sunxi_version_new.fex        # must be exactly 40
 ```
 
 Then `awimg.py replace` it in like any other file. Every reflash needs a fresh bump.
+
+> **Not fully understood.** The rule above matches what the author and
+> [#2](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/2) saw. In
+> [#5](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/5) a unit on
+> `Projector_20261125.102114` (November 2026) is reported to have accepted a
+> third-party-cleaned January image **without** a bump, while the unmodified vendor image
+> failed at about 20% on the same unit (cause not investigated). Bumping the date has not
+> been reported to cause harm.
 
 ### 5. Flash via USB
 
@@ -324,7 +378,7 @@ Notes:
   blocks, so the strings are still in `super` and the counts do not drop.
 
   ```bash
-  for d in /app/StoreOs_QZ /app/HtcOtaUpdate_QZ /priv-app/Tubesky; do
+  for d in /app/StoreOs_QZ /app/HtcOtaUpdate_QZ; do      # add /priv-app/Tubesky if you removed it
     echo "== $d"; debugfs -R "ls -l $d" product_a.img
   done
   ```
@@ -333,7 +387,12 @@ Notes:
   domains in [`iocs/domains.txt`](iocs/domains.txt). The author saw 0 C2 requests
   post-flash. The second unit saw a **single `store-api.aodintech.com` query** on the
   first boot after the flash, with MagcubicOS as launcher (the main suspect, not
-  confirmed). In a later 34-minute session with Projectivy as default home it saw no
+  confirmed). Static check of the `184230` image: after the clean, the string
+  `store-api.aodintech.com` is still in `MagcubicOS.apk` (`/sign/app/list`) and in
+  `CloseDialog.apk` (`/upload/create`, `/upload/chunk`, `/report/address`); `dxp.baidu.com`
+  and `hmma.baidu.com` are in `MagcubicOS.apk`. That shows where the hostnames are, not
+  which process sent a given query. `stat.visionular.cn` does not appear as a plain string
+  anywhere in the image. In a later 34-minute session with Projectivy as default home it saw no
   queries for `aodintech`, `triplesai` or `leiniao`. Still queried by the firmware (all
   blocked there): `stat.visionular.cn` (~5/min, sender unknown), `dxp.baidu.com` and
   `hmma.baidu.com`. Keep the DNS block in place.
@@ -360,8 +419,8 @@ Notes:
 - **Streaming apps (Netflix, Disney+, HBO Max, Prime Video)** — don't expect them to work
   properly ([#3](https://github.com/maximilian-sh/hy350max-badbox-removal/issues/3)). The
   device has **Widevine L3 only** (`fused:false`), reports as `ADT-3` and is not
-  Play-certified, so these apps refuse to run or are limited to SD. With Tubesky removed
-  there is no Play Store either, and `gmsopt.rc` disables Google boot receivers. Nothing
+  Play-certified, so these apps refuse to run or are limited to SD. If you removed
+  Tubesky there is no Play Store either, and `gmsopt.rc` disables Google boot receivers. Nothing
   on the image side fixes L1 DRM. For streaming, an HDMI stick is the realistic answer.
 
 ---
